@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>隐私政策 · 全天计划</title>
+  <meta name="description" content="全天计划应用的隐私政策：不收集、不上传任何个人数据，所有计划仅保存在本机浏览器。" />
+  <meta name="theme-color" content="#eef2f8" id="theme-color-meta" />
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script>
+    (function () {
+      var theme = 'light';
+      try {
+        var saved = JSON.parse(localStorage.getItem('day-planner:v1') || 'null');
+        var pref = saved && saved.settings ? saved.settings.theme : null;
+        if (pref === 'light' || pref === 'dark') {
+          theme = pref;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          theme = 'dark';
+        }
+      } catch (e) { /* 忽略损坏的本地存储 */ }
+      document.documentElement.dataset.theme = theme;
+      var meta = document.getElementById('theme-color-meta');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1220' : '#eef2f8');
+    })();
+  </script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <img class="brand-logo" src="./assets/favicon.svg" alt="" width="40" height="40" />
+        <div class="brand-text">
+          <h1>隐私政策</h1>
+          <p class="brand-sub">Privacy Policy</p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <a class="back-link" href="./index.html">← 返回全天计划</a>
+      <article class="prose">
+        <p class="muted">生效日期：2026 年 12 月 23 日 · 适用产品：全天计划（Day Planner）</p>
+
+        <h2>一句话总结</h2>
+        <p>本应用不收集、不上传、不共享任何个人数据，也不需要注册账号。</p>
+
+        <h2>本机保存了什么</h2>
+        <p>
+          为了记住你的计划和偏好，应用会在浏览器本地存储（localStorage）中保存少量信息，
+          键名为 <code>day-planner:v1</code>：
+        </p>
+        <ul>
+          <li>你创建的计划：每天的计划标题、开始时间、时长、分类、完成状态与备注；</li>
+          <li>界面设置：浅色 / 深色主题、上次使用的分类。</li>
+        </ul>
+        <p>这些数据只保存在你的设备上，不会发送到任何服务器；清除浏览器站点数据或卸载应用后即被删除。</p>
+
+        <h2>你主动导出的文件</h2>
+        <p>
+          「导出」功能会生成一个 JSON 文件并保存到你选择的位置，文件内容就是上述本机计划数据；
+          该文件完全由你自行保管和分享，应用不会读取或上传它。
+        </p>
+
+        <h2>我们不会做的事</h2>
+        <ul>
+          <li>不收集姓名、邮箱、手机号、位置、通讯录等个人信息；</li>
+          <li>不使用 Cookie、统计埋点或第三方广告 SDK；</li>
+          <li>不向任何第三方出售或共享数据。</li>
+        </ul>
+
+        <h2>网络与离线</h2>
+        <p>
+          应用本身不发起任何业务网络请求。Service Worker 仅缓存应用自身的页面、脚本、样式与图标，
+          用于离线使用；缓存内容来自当前站点，不涉及个人信息。
+        </p>
+
+        <h2>权限说明</h2>
+        <p>本应用不申请定位、相机、麦克风、通知等系统权限。安装为应用时，系统只会创建桌面 / 开始菜单入口。</p>
+
+        <h2>儿童隐私</h2>
+        <p>本应用不含广告、内购与社交功能，不收集任何用户数据，适合各年龄段使用。</p>
+
+        <h2>政策更新</h2>
+        <p>如未来版本调整数据处理方式，会在本页面更新并修改生效日期；重大变更会在应用内显著提示。</p>
+
+        <h2>联系方式</h2>
+        <p>如有疑问，请通过应用发布页面上展示的开发者联系方式与我们联系。</p>
+      </article>
+    </main>
+
+    <footer class="app-footer">
+      <span>全天计划 v1.0.0 · 本地运行，无追踪</span>
+      <nav aria-label="页脚链接">
+        <a href="./index.html">返回全天计划</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>

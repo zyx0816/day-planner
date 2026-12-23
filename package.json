@@ -1,0 +1,20 @@
+{
+  "name": "day-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "全天计划（Day Planner）：按时间轴安排一天的计划，支持分类、完成打卡、重叠提示、模板与离线可用的 PWA。",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "smoke": "node scripts/smoke.mjs",
+    "deploy": "node scripts/deploy-github.mjs",
+    "shots": "node scripts/capture-screenshots.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "check": "node --check src/planner.js && node --check src/storage.js && node --check src/main.js && node --check sw.js && node --check scripts/serve.mjs && node --check scripts/generate-icons.mjs && node --check scripts/smoke.mjs && node --check scripts/capture-screenshots.mjs && node --check scripts/deploy-github.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

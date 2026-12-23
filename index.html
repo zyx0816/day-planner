@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>全天计划 · Day Planner</title>
+  <meta name="description" content="全天计划规划应用：把一天按时间轴排好，支持分类、完成打卡、重叠提醒、模板、复制到其他日期，离线可玩、可安装为应用。" />
+  <meta name="theme-color" content="#eef2f8" id="theme-color-meta" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="全天计划" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script>
+    // 尽早应用主题，避免首屏闪烁（与 src/main.js 的 resolveTheme 保持一致）
+    (function () {
+      var theme = 'light';
+      try {
+        var saved = JSON.parse(localStorage.getItem('day-planner:v1') || 'null');
+        var pref = saved && saved.settings ? saved.settings.theme : null;
+        if (pref === 'light' || pref === 'dark') {
+          theme = pref;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          theme = 'dark';
+        }
+      } catch (e) { /* 忽略损坏的本地存储 */ }
+      document.documentElement.dataset.theme = theme;
+      var meta = document.getElementById('theme-color-meta');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1220' : '#eef2f8');
+    })();
+  </script>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <img class="brand-logo" src="./assets/favicon.svg" alt="" width="40" height="40" />
+        <div class="brand-text">
+          <h1>全天计划</h1>
+          <p class="brand-sub">Day Planner</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="install-btn" class="icon-btn install-btn" type="button" hidden title="安装到本机">
+          <span aria-hidden="true">⬇</span><span class="install-label">安装</span>
+        </button>
+        <button id="theme-btn" class="icon-btn" type="button" aria-label="切换深色/浅色主题" title="切换主题">🌙</button>
+        <button id="help-btn" class="icon-btn" type="button" aria-label="使用说明" title="使用说明">❓</button>
+      </div>
+    </header>
+
+    <section class="daybar" aria-label="日期切换">
+      <button id="prev-day" class="icon-btn day-arrow" type="button" aria-label="前一天">‹</button>
+      <div class="daybar-main">
+        <div class="date-line">
+          <h2 id="date-label" class="date-label">—</h2>
+          <span id="today-badge" class="badge" hidden>今天</span>
+        </div>
+        <div class="date-controls">
+          <input id="date-picker" class="date-picker" type="date" aria-label="选择日期" />
+          <button id="today-btn" class="btn small" type="button">回到今天</button>
+        </div>
+      </div>
+      <button id="next-day" class="icon-btn day-arrow" type="button" aria-label="后一天">›</button>
+    </section>
+
+    <section class="stats" aria-label="当日统计">
+      <div class="stat-grid">
+        <div class="stat-card">
+          <span class="stat-label">计划总时长</span>
+          <strong id="stat-total" class="stat-value">0 分钟</strong>
+          <span id="stat-total-sub" class="stat-sub">0 项计划</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">已完成</span>
+          <strong id="stat-done" class="stat-value">0 分钟</strong>
+          <span id="stat-done-sub" class="stat-sub">0 项已完成</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">待完成</span>
+          <strong id="stat-left" class="stat-value">0 分钟</strong>
+          <span id="stat-left-sub" class="stat-sub">0 项待完成</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">完成率</span>
+          <strong id="stat-rate" class="stat-value">0%</strong>
+          <span class="stat-sub">按计划项数计算</span>
+        </div>
+      </div>
+      <div class="progress" id="progress" role="progressbar" aria-label="完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="category-stats" id="category-stats"></div>
+    </section>
+
+    <div class="toolbar">
+      <button id="add-btn" class="btn primary" type="button">＋ 新建计划</button>
+      <button id="template-btn" class="btn" type="button">套用模板</button>
+      <button id="copy-btn" class="btn" type="button">复制到…</button>
+      <button id="now-btn" class="btn" type="button">回到现在</button>
+    </div>
+
+    <main class="schedule" id="schedule" aria-label="全天时间轴">
+      <div class="time-gutter" id="time-gutter" aria-hidden="true"></div>
+      <div class="timeline" id="timeline" aria-label="时间轴">
+        <div class="timeline-lines" aria-hidden="true"></div>
+        <div class="timeline-blocks" id="timeline-blocks" role="list"></div>
+        <p class="timeline-empty" id="timeline-empty" hidden>
+          这一天还是空的：点击任意时间格新建计划，或试试「套用模板」。
+        </p>
+        <div class="now-line" id="now-line" hidden><span class="now-label">现在</span></div>
+        <div class="drag-chip" id="drag-chip" hidden></div>
+      </div>
+    </main>
+    <p class="hint">点击空白时间格新建 · 点击计划编辑 · 鼠标拖动计划改时间，拖右下角改时长</p>
+
+    <footer class="app-footer">
+      <span>全天计划 v1.0.0 · 数据只保存在本机</span>
+      <nav aria-label="页脚链接">
+        <button id="footer-help-btn" class="link-btn" type="button">使用说明</button>
+        <button id="export-btn" class="link-btn" type="button">导出</button>
+        <button id="import-btn" class="link-btn" type="button">导入</button>
+        <a href="./privacy.html">隐私政策</a>
+      </nav>
+    </footer>
+    <input id="import-file" type="file" accept="application/json,.json" hidden />
+  </div>
+
+  <!-- 新建 / 编辑计划 -->
+  <dialog id="block-dialog" class="modal" aria-labelledby="block-dialog-title">
+    <form id="block-form" class="modal-card form-card" novalidate>
+      <h2 id="block-dialog-title">新建计划</h2>
+      <label class="field">
+        <span class="field-label">计划标题</span>
+        <input id="block-title" type="text" maxlength="80" placeholder="例如：写代码 / 午休 / 健身" autocomplete="off" required />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">开始时间</span>
+          <input id="block-start" type="time" step="900" required />
+        </label>
+        <label class="field">
+          <span class="field-label">时长（分钟）</span>
+          <input id="block-duration" type="number" min="15" max="1440" step="15" value="60" inputmode="numeric" required />
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">分类</span>
+        <select id="block-category"></select>
+      </label>
+      <label class="field">
+        <span class="field-label">备注（可选）</span>
+        <textarea id="block-note" rows="2" maxlength="500" placeholder="补充说明、地点、要带的东西…"></textarea>
+      </label>
+      <label class="checkbox-row" id="block-done-row" hidden>
+        <input id="block-done" type="checkbox" />
+        <span>已完成</span>
+      </label>
+      <p class="form-error" id="block-error" role="alert"></p>
+      <p class="form-hint" id="block-conflict" role="status"></p>
+      <div class="modal-actions">
+        <button id="block-save" class="btn primary" type="submit">保存</button>
+        <button id="block-delete" class="btn danger" type="button" hidden>删除</button>
+        <button id="block-cancel" class="btn" type="button">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 套用模板 -->
+  <dialog id="template-dialog" class="modal" aria-labelledby="template-title">
+    <div class="modal-card">
+      <h2 id="template-title">套用模板</h2>
+      <p class="modal-desc">把模板里的计划块加到当前日期，之后可以随意修改或删除。</p>
+      <div class="template-list" id="template-list" role="radiogroup" aria-label="选择模板"></div>
+      <div class="modal-actions">
+        <button id="template-apply" class="btn primary" type="button">追加到当天</button>
+        <button id="template-replace" class="btn danger-outline" type="button">覆盖当天</button>
+        <button id="template-cancel" class="btn" type="button">取消</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 复制到其他日期 -->
+  <dialog id="copy-dialog" class="modal" aria-labelledby="copy-title">
+    <form id="copy-form" class="modal-card form-card" novalidate>
+      <h2 id="copy-title">复制到其他日期</h2>
+      <p class="modal-desc" id="copy-summary"></p>
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">目标日期</span>
+          <input id="copy-date" type="date" required />
+        </label>
+        <label class="field">
+          <span class="field-label">复制方式</span>
+          <select id="copy-mode">
+            <option value="append">追加到目标日期</option>
+            <option value="replace">覆盖目标日期</option>
+          </select>
+        </label>
+      </div>
+      <p class="form-error" id="copy-error" role="alert"></p>
+      <div class="modal-actions">
+        <button id="copy-confirm" class="btn primary" type="submit">复制</button>
+        <button id="copy-cancel" class="btn" type="button">取消</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 使用说明 -->
+  <dialog id="help-dialog" class="modal" aria-labelledby="help-title">
+    <div class="modal-card help-card">
+      <h2 id="help-title">使用说明</h2>
+      <ul>
+        <li><b>安排一天</b>：点击时间轴空白处，或点「新建计划」，填写标题、开始时间、时长和分类。</li>
+        <li><b>调整时间</b>：鼠标按住计划块上下拖动即可改开始时间；拖右下角的小手柄改时长（15 分钟一档）。触屏请点击计划块，在弹窗里改时间。</li>
+        <li><b>完成打卡</b>：点击计划左侧的圆圈标记完成 / 取消完成；键盘聚焦后按 <span class="kbd">空格</span> 也可以。</li>
+        <li><b>重叠提醒</b>：时间重叠的计划会并排显示并带斜纹边框，编辑时也会提示与谁重叠，但仍可保存。</li>
+        <li><b>模板</b>：「套用模板」提供工作日、周末、学习日三套作息，可追加或覆盖当天。</li>
+        <li><b>复制与备份</b>：「复制到…」把当天计划复制到任意日期；页脚的「导出 / 导入」用 JSON 文件备份或迁移数据。</li>
+        <li><b>键盘</b>：<span class="kbd">Enter</span> 编辑计划，<span class="kbd">Delete</span> 删除，<span class="kbd">空格</span> 切换完成；删除后可以点提示条上的「撤销」恢复。</li>
+      </ul>
+      <h3>数据与隐私</h3>
+      <ul>
+        <li>所有计划只保存在当前浏览器的本地存储里，不会联网上传，也不需要账号。</li>
+        <li>清除浏览器站点数据会同时删除计划，重要计划请先用「导出」备份。</li>
+      </ul>
+      <div class="modal-actions">
+        <button id="help-close" class="btn primary" type="button">知道了</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 轻提示 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-action" class="toast-action" type="button" hidden></button>
+  </div>
+
+  <noscript>
+    <p class="noscript">需要启用 JavaScript 才能使用全天计划。</p>
+  </noscript>
+  <script>
+    // 直接双击 index.html（file://）时浏览器会拦截 ES Module，这里给出明确指引
+    if (location.protocol === 'file:') {
+      var fileWarning = document.createElement('div');
+      fileWarning.className = 'file-warning';
+      fileWarning.innerHTML =
+        '⚠️ 请不要直接双击打开本文件：先在项目目录运行 <code>npm start</code>（或双击项目里的 <code>start.bat</code>），再在浏览器访问 <code>http://127.0.0.1:4173/</code>。';
+      document.body.prepend(fileWarning);
+    }
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
