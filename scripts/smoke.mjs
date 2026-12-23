@@ -5,6 +5,7 @@
  * 覆盖：初始渲染、新建计划、重叠并排、完成打卡、编辑、点击空白新建、模板、复制到其他日期、
  *       日期切换、删除与撤销、键盘操作、主题、导出 / 导入、Service Worker 与离线重载。
  * 可用环境变量 BROWSER_PATH 指定浏览器可执行文件路径。
+ * 设置 SMOKE_URL（如 https://zyx0816.github.io/day-planner/）可直接对已部署的线上站点跑同一套用例。
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -17,7 +18,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(here, '..');
 const HTTP_PORT = 4195;
 const CDP_PORT = 9335;
-const BASE_URL = `http://127.0.0.1:${HTTP_PORT}/`;
+const EXTERNAL_URL = process.env.SMOKE_URL || '';
+const BASE_URL = EXTERNAL_URL || `http://127.0.0.1:${HTTP_PORT}/`;
 const PAGE_TITLE = '全天计划 · Day Planner';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -135,12 +137,16 @@ async function main() {
   let exitCode = 0;
 
   try {
-    // 1) 启动静态服务器
-    server = spawn(process.execPath, ['scripts/serve.mjs', '--port', String(HTTP_PORT)], {
-      cwd: projectRoot,
-      stdio: 'ignore',
-    });
-    await waitFor(async () => (await fetch(BASE_URL)).ok, { label: '本地服务器启动' });
+    // 1) 启动静态服务器（对线上站点测试时跳过）
+    if (!EXTERNAL_URL) {
+      server = spawn(process.execPath, ['scripts/serve.mjs', '--port', String(HTTP_PORT)], {
+        cwd: projectRoot,
+        stdio: 'ignore',
+      });
+      await waitFor(async () => (await fetch(BASE_URL)).ok, { label: '本地服务器启动' });
+    } else {
+      console.log(`（使用外部站点：${EXTERNAL_URL}）`);
+    }
 
     // 2) 启动无头浏览器并连接 CDP
     browser = spawn(
@@ -210,6 +216,11 @@ async function main() {
       }
       return result.result.value;
     }
+
+    // 等应用完成首屏渲染（线上站点加载较慢时更稳）
+    await waitFor(async () => await evaluate(`document.querySelectorAll('.hour-label').length === 24`), {
+      label: '应用渲染完成',
+    });
 
     /* ---------- 用例 1：初始渲染 ---------- */
     const initial = await evaluate(`(() => ({

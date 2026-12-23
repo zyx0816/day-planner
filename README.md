@@ -172,6 +172,12 @@ npm run smoke   # 端到端：新建 / 重叠 / 打卡 / 编辑 / 点空白新�
 
 `npm run smoke` 会临时启动本地服务器与无头 Edge / Chrome，通过 Chrome DevTools Protocol 驱动真实页面并模拟断网刷新，验证 PWA 离线能力；找不到浏览器时会提示可用 `BROWSER_PATH` 指定路径。
 
+也可以对**已部署的线上站点**跑同一套用例（验证 HTTPS、子路径与线上 Service Worker）：
+
+```powershell
+$env:SMOKE_URL = 'https://zyx0816.github.io/day-planner/'; npm run smoke; $env:SMOKE_URL = ''
+```
+
 ## 发布与上架
 
 ### 已配置：一键部署到 GitHub Pages
